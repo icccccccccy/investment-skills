@@ -97,6 +97,36 @@
 
 ## 安装
 
+### 推荐：一键安装或更新Codex Skill
+
+仓库自带更新脚本，可完成拉取`origin/main`、同步到Codex全局Skill目录和一致性验证：
+
+```bash
+./scripts/update_codex_skill.sh
+```
+
+默认安装位置：
+
+```text
+~/.codex/skills/next-day-trade-plan
+```
+
+只检查仓库版本与Agent已安装版本是否一致：
+
+```bash
+./scripts/update_codex_skill.sh --check
+```
+
+安装当前工作区版本但不拉取GitHub：
+
+```bash
+./scripts/update_codex_skill.sh --no-pull
+```
+
+脚本发现仓库存在未提交修改时会拒绝自动拉取，避免覆盖用户工作；此时可以先提交修改，或明确使用`--no-pull`。安装完成后请新建Codex任务或重启Codex，使Skill元数据重新加载。
+
+关注清单保存在`~/.codex/data/next-day-trade-plan/watchlist.json`，不在Skill安装目录内，更新时不会被删除。
+
 ### 方法一：克隆整个仓库
 
 ```bash
