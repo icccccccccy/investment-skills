@@ -6,7 +6,7 @@
 
 ## next-day-trade-plan 是什么
 
-`next-day-trade-plan` 将截至最近已完成交易日的前复权历史行情、公司自身新闻、所属行业新闻与用户持仓信息组合起来，输出一份可以在下一交易日执行和复盘的情景化计划。
+`next-day-trade-plan` 将截至最近已完成交易日的前复权历史行情、公司自身新闻、所属行业新闻与用户持仓信息组合起来，输出一份可以在下一交易日执行和复盘的情景化计划。它支持一次输入多只持仓、本地保存关注清单，并可在每个交易日早上 8:30 生成组合盘前简报。
 
 它不只给出“看多”或“看空”的结论，而是回答以下问题：
 
@@ -64,6 +64,18 @@
 - 高仓位用户优先控制回撤，不默认建议补仓摊低成本。
 - 用户未提供账户规模时只给仓位比例，不虚构交易股数。
 - 明确提示跳空可能使实际成交价差于计划止损价。
+
+### 5. 多持仓关注与8:30盘前简报
+
+- 一次输入多只持仓或观察标的，支持自然语言、Markdown表格和JSON。
+- 本地保存成本、仓位、股数、风险上限和备注。
+- 关注清单默认位于 `~/.codex/data/next-day-trade-plan/watchlist.json`，不会提交到GitHub。
+- 周一至周五早上8:30触发，任务内部通过A股交易日历过滤节假日。
+- 简报先给组合风险、行业集中度和当日优先事项，再逐只输出行动卡。
+- 单只标的数据失败不会阻断其他持仓，并会明确报告失败原因。
+- 每次完成未关注股票的单股分析后，只询问一次是否加入持仓观察。
+- 已经加入的股票以后不再重复询问，自动进入每天8:30的统一推送。
+- 每日推送末尾开放新增持仓入口；新增后立即分析一次，并从下一交易日起统一推送。
 
 ## 适用场景
 
@@ -129,6 +141,39 @@ Skill 会解析证券名称或代码，查询最近交易日、前复权行情�
 请给出高开、平开和低开时的具体处理方案。
 ```
 
+### 一次输入多只持仓
+
+```text
+使用 $next-day-trade-plan 保存并关注以下持仓：
+北方华创 002371.SZ，成本800元，仓位20%；
+中科飞测 688361.SH，成本380元，仓位15%；
+兆易创新 603986.SH，暂未持有，只加入观察。
+每天交易日早上8:30生成组合盘前计划。
+```
+
+### 管理本地关注清单
+
+```bash
+python3 next-day-trade-plan/scripts/watchlist.py list
+python3 next-day-trade-plan/scripts/watchlist.py contains 002371.SZ
+python3 next-day-trade-plan/scripts/watchlist.py add --code 002371.SZ --name 北方华创 --cost 800 --position-pct 20
+python3 next-day-trade-plan/scripts/watchlist.py disable 002371.SZ
+python3 next-day-trade-plan/scripts/watchlist.py enable 002371.SZ
+python3 next-day-trade-plan/scripts/watchlist.py remove 002371.SZ
+```
+
+批量导入时，JSON可以是持仓数组，也可以是包含`positions`数组的对象。启用持仓的仓位合计超过100%时，脚本会拒绝保存。
+
+### 关注交互方式
+
+完成一只未关注股票的交易计划后，Skill会询问：
+
+```text
+是否需要将这只股票加入持仓观察？如果需要，请回复“加入”，并可补充成本、仓位和股数。
+```
+
+确认加入后，该股票不再被重复询问，并自动进入每天8:30的组合推送。每日推送最后会询问是否有新持仓；用户发来新标的后，Skill会立即生成一次新增标的计划，不需要等到第二天。
+
 建议提供：
 
 | 输入项 | 是否必需 | 作用 |
@@ -162,18 +207,28 @@ flowchart TD
 
 ## 数据要求
 
-优先使用 Tushare，并建议配合 `$tushare-data` 完成环境检查和数据获取。
+AkShare是统一的数据调用入口，用于获取前复权行情、未复权核验行情、公司资料、公司与行业新闻、公告线索、个股研报和盈利预测。AkShare底层仍聚合多个公开网站，因此重大事实必须回到交易所、巨潮、政府或公司原文核验。
 
 推荐顺序：
 
-1. 检查 Python 和 `tushare` 包；
-2. 检查 `TUSHARE_TOKEN`，但不得输出或保存 Token；
+1. 检查 Python、`akshare`和`pandas`；
+2. 记录AkShare版本并逐项获取数据；
 3. 用交易日历确定最近完成交易日和下一开市日；
-4. 获取至少 250 根前复权日线；
-5. 另取最新日未复权 OHLC 进行一致性核对；
-6. 检查停牌、除权除息、涨跌停、ST 和新股样本不足等情况。
+4. 获取至少250根前复权日线及最新未复权行情；
+5. 核对前复权与未复权最新日OHLC；
+6. 获取公司新闻、行业新闻、公告、研报和盈利预测；
+7. 对高影响事实打开官方原文核验；
+8. 检查停牌、除权除息、涨跌停、ST和新股样本不足等情况。
 
-Tushare 不可用时，可以降级到明确支持前复权的可靠公开源。无法确认复权方式时必须停止具体价位分析。
+运行统一数据包：
+
+```bash
+python3 next-day-trade-plan/scripts/fetch_akshare_bundle.py 002371.SZ
+```
+
+脚本逐项返回成功状态、失败原因、行数和底层来源。行情组件失败会停止具体价位分析；新闻或研报失败不会阻断技术计划，但会降低结论置信度。AkShare行情失败时，可以降级到明确支持前复权的可靠公开源，并继续执行末日OHLC核验。
+
+AkShare的公告接口需要全市场分页，因此默认不在每只持仓上重复运行。自动简报应每日批量拉取一次并缓存后按代码过滤，或直接查询交易所、巨潮资讯的最新公告。
 
 ### CSV 数据格式
 
@@ -285,18 +340,26 @@ next-day-trade-plan/
 │   └── openai.yaml
 ├── references/
 │   ├── methodology.md
+│   ├── akshare-data-policy.md
 │   ├── news-methodology.md
+│   ├── portfolio-mode.md
 │   └── output-template.md
 └── scripts/
-    └── analyze_history.py
+    ├── analyze_history.py
+    ├── fetch_akshare_bundle.py
+    └── watchlist.py
 ```
 
 - `SKILL.md`：核心工作流和质量门槛。
 - `agents/openai.yaml`：Codex 中展示名称、简介和默认提示词。
 - `references/methodology.md`：前复权、指标、价位和仓位方法。
+- `references/akshare-data-policy.md`：AkShare统一入口、组件状态、官方核验和降级规则。
 - `references/news-methodology.md`：新闻来源、分类和影响判断方法。
+- `references/portfolio-mode.md`：多持仓输入、隐私存储和早盘简报规则。
 - `references/output-template.md`：标准交易计划格式。
 - `scripts/analyze_history.py`：确定性的日线指标分析脚本。
+- `scripts/fetch_akshare_bundle.py`：统一获取行情、新闻、公告、研报和盈利预测的数据包。
+- `scripts/watchlist.py`：本地关注清单的增删改查和批量导入工具。
 
 ## 常见问题
 
