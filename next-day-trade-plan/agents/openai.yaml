@@ -1,0 +1,4 @@
+interface:
+  display_name: "次日交易计划"
+  short_description: "结合前复权行情、公司与行业新闻，生成次日情景化执行计划"
+  default_prompt: "使用 $next-day-trade-plan 结合前复权行情和相关新闻，为我输入的个股制定下一个交易日计划。"
