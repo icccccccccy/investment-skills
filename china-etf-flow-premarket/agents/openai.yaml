@@ -1,0 +1,4 @@
+interface:
+  display_name: "中国 ETF 盘前申赎"
+  short_description: "纯 AkShare 生成全市场非货币 ETF 盘前申赎报告"
+  default_prompt: "使用 $china-etf-flow-premarket 生成最近交易日的全市场非货币 ETF 申购赎回盘前报告。"
